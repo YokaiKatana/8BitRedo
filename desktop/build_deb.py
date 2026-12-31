@@ -122,7 +122,7 @@ def main() -> None:
             (meta / name).chmod(0o755)
         dist = ROOT / "dist"
         dist.mkdir(exist_ok=True)
-        out = Path(temp) / f"8bitredo_{VERSION}_amd64.deb"
+        out = Path(temp) / f"8bitredo_{INFO['version']}_amd64.deb"          # no ~ here, as GitHub renames it
         subprocess.run(["dpkg-deb", "--root-owner-group", "-Zxz", "--build", str(top), str(out)], check=True, stdout=subprocess.DEVNULL)
         final = dist / out.name
         with open(out, "rb") as a, open(final, "wb") as b:
