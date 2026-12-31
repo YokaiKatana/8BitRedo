@@ -1,0 +1,15 @@
+__pycache__/
+.pytest_cache/
+backups/
+reports/
+*.tmp
+dist/
+_to_delete/
+node_modules/
+.pytest_cache/
+
+# The first Linux-only version, kept locally as a spare
+/eightbitredo/
+/run.py
+/samples/
+/tests/

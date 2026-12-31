@@ -1,0 +1,15 @@
+{
+  "name": "8BitRedo",
+  "short_name": "8BitRedo",
+  "description": "Customise 8BitDo keyboards. A community project, not made by 8BitDo.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#131019",
+  "theme_color": "#131019",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

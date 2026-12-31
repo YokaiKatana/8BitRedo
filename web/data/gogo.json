@@ -1,0 +1,11 @@
+{
+  "description": "Real replies recorded from a wired Retro Keyboard (Fami Edition) on 30 December 2026. Trailing zeros omitted.",
+  "device": {"usb_id": "2dc8:5200", "product": "Retro Keyboard (recorded)", "manufacturer": "8BitDo", "serial": "", "usb_revision": "", "connection": "USB cable"},
+  "exchanges": [
+    {"request": "52 76 FF", "responses": ["54 E4 08"]},
+    {"request": "52 80", "responses": ["54 80 08 00 00 47 00 4F 00 47 00 4F"]},
+    {"request": "52 81", "responses": ["54 81 6C 0C 6D 0C 00 00"]},
+    {"request": "52 83 6C", "responses": ["54 83 6C 0C B5 00"]},
+    {"request": "52 83 6D", "responses": ["54 83 6D 0C CD 00"]}
+  ]
+}

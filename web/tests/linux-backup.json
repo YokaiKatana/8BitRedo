@@ -1,0 +1,81 @@
+{
+ "format": "8bitredo-backup",
+ "version": 1,
+ "app_version": "0.5.1",
+ "created": "2026-12-30T19:27:13+00:00",
+ "source": "live",
+ "complete": true,
+ "device": {
+  "usb_id": "2dc8:5200",
+  "product": "Retro Keyboard (recorded)",
+  "manufacturer": "8BitDo",
+  "serial": "",
+  "usb_revision": "",
+  "connection": "USB cable",
+  "edition_chosen_by_user": "Fami Edition"
+ },
+ "profile": "GOGO",
+ "mappings": [
+  {
+   "position": "0x6C",
+   "key": "B key",
+   "type_byte": "0x0C",
+   "action": {
+    "page": 12,
+    "raw": "0c b5 00",
+    "name": "Next track",
+    "recognised": true
+   }
+  },
+  {
+   "position": "0x6D",
+   "key": "A key",
+   "type_byte": "0x0C",
+   "action": {
+    "page": 12,
+    "raw": "0c cd 00",
+    "name": "Play / Pause",
+    "recognised": true
+   }
+  }
+ ],
+ "covers": [
+  "Active software profile name",
+  "Keyboard identity (USB ID, product name, serial if it has one)",
+  "Every key mapped in the active software profile, with its action"
+ ],
+ "not_covered": [
+  "Macros",
+  "Mappings made with the keyboard's star button",
+  "Plug-in Super Button settings, unless they share the B and A keys",
+  "Profiles that are not active",
+  "Firmware, lighting and wireless pairing"
+ ],
+ "exchanges": [
+  {
+   "request": "52 80",
+   "responses": [
+    "54 80 08 00 00 47 00 4f 00 47 00 4f 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+   ]
+  },
+  {
+   "request": "52 81",
+   "responses": [
+    "54 81 6c 0c 6d 0c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+   ]
+  },
+  {
+   "request": "52 83 6c",
+   "responses": [
+    "54 83 6c 0c b5 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+   ]
+  },
+  {
+   "request": "52 83 6d",
+   "responses": [
+    "54 83 6d 0c cd 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+   ]
+  }
+ ],
+ "sha256": "cb676c179fd38dfad3e9893c157e9798b7e629d5bc159e70f78f0d43883d75a0"
+}

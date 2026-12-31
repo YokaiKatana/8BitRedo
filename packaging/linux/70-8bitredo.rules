@@ -1,0 +1,8 @@
+# Installed by 8BitRedo. Lets the person at this computer change 8BitDo settings without sudo.
+# Retro Mechanical Keyboard by cable: settings connection only (interface 02), not typing.
+SUBSYSTEM=="hidraw", ATTRS{bInterfaceNumber}=="02", ENV{EIGHTBITREDO_IF}="1"
+SUBSYSTEM=="hidraw", ENV{EIGHTBITREDO_IF}=="1", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="5200", TAG+="uaccess"
+# Ultimate 2 Wireless controller and its receiver.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="310b", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6012", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6013", TAG+="uaccess"
