@@ -407,7 +407,7 @@ function allowButton(done) {
 const installed = () => matchMedia("(display-mode: standalone)").matches;
 function settings() {
   return [h("h1", {}, "Settings"), notice(),
-    desktop ? card(h("h2", {}, "Updates"), app.system.updateText && p(app.system.updateText), row(button("Check for updates", () => A.checkUpdate(), { primary: !app.system.update?.isNew }),
+    desktop ? card(h("h2", {}, "Updates"), app.system.updateText && h("p", { class: app.system.updateGood ? "good" : "", role: "status" }, app.system.updateText), row(button(app.system.checking ? "Checking…" : "Check for updates", () => A.checkUpdate(), { id: "check updates", primary: !app.system.update?.isNew, disabled: app.system.checking }),
       app.system.update?.isNew && h("a", { class: "button primary", href: app.system.update.page, target: "_blank", rel: "noopener noreferrer" }, "Get the new version")))
     : card(h("h2", {}, "Install as an app"), installed() ? p("You're using the installed app.", "good")
       : [p("Gives 8BitRedo its own icon and window. It still updates itself, and opens without internet.", "muted"),

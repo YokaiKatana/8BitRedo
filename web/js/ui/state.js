@@ -2,7 +2,7 @@
 import * as ex from "../core/extras.js";
 import * as store from "../core/store.js";
 
-export const VERSION = "1.0.0-beta.13";
+export const VERSION = "1.0.0-beta.14";
 export const KEYBOARD = "retro-keyboard";
 export const isLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 

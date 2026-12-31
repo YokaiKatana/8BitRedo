@@ -1,7 +1,7 @@
 {
   "name": "8bitredo",
   "productName": "8BitRedo",
-  "version": "1.0.0-beta.13",
+  "version": "1.0.0-beta.14",
   "description": "Customise 8BitDo keyboards and controllers. A community project, not made by 8BitDo.",
   "main": "main.js",
   "desktopName": "8bitredo.desktop",

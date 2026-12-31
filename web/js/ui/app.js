@@ -341,12 +341,18 @@ export async function allow() {
 }
 export async function checkUpdate(quiet = false) {
   const { system } = app;
-  if (!quiet) { system.updateText = "Checking…"; render(); }
+  if (system.checking) return;
+  if (!quiet) { Object.assign(system, { checking: true, updateText: "Checking…", updateGood: false }); render(); }
+  const pause = new Promise((done) => setTimeout(done, quiet ? 0 : 700)), at = () => (quiet ? "" : ` Checked at ${new Date().toLocaleTimeString("en-GB")}.`);      // long enough to see it happen
   try {
     const u = system.update = await desktop.update();
-    system.updateText = !u.ready ? "Update checks will switch on once the project is on GitHub." : u.isNew ? `Version ${u.latest} is out. You have ${u.current}.` : "You have the latest version.";
+    await pause;
+    system.updateText = !u.ready ? "Update checks will switch on once the project is on GitHub." : u.isNew ? `Version ${u.latest} is out. You have ${u.current}.` : u.published === false ? `Nothing to update to yet. No version has been published on GitHub, and you have ${u.current}.${at()}` : `You have the latest version, ${u.current}.${at()}`;
+    system.updateGood = u.ready && !u.isNew;
+    system.checking = false;
     if (u.isNew && quiet && !app.notice) return say("good", `8BitRedo ${u.latest} is out. You'll find it in Settings.`);
-  } catch (error) { system.updateText = quiet ? "" : error.message; }
+  } catch (error) { await pause; Object.assign(system, { updateText: quiet ? "" : `${error.message}${at()}`, updateGood: false }); }
+  system.checking = false;
   render();
 }
 export async function checkFirmware() {

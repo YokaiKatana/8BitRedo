@@ -121,9 +121,9 @@ handle("update", async () => {
   let reply;
   try { reply = await net.fetch(`https://api.github.com/repos/${info.updates}/releases?per_page=10`, { signal: AbortSignal.timeout(10000) }); } catch { throw new Error("I couldn't reach GitHub. Check your internet connection."); }
   if (!reply.ok) throw new Error(`GitHub didn't answer properly (code ${reply.status}).`);
-  const latest = (await reply.json()).filter((r) => !r.draft && (!r.prerelease || info.version.includes("-"))).map((r) => String(r.tag_name).replace(/^v/, ""))
-    .reduce((best, v) => (newer(v, best) ? v : best), info.version);
-  return { ready: true, current: info.version, latest, isNew: newer(latest, info.version), page: `https://github.com/${info.updates}/releases` };
+  const out = (await reply.json()).filter((r) => !r.draft && (!r.prerelease || info.version.includes("-"))).map((r) => String(r.tag_name).replace(/^v/, ""));
+  const latest = out.reduce((best, v) => (newer(v, best) ? v : best), info.version);
+  return { ready: true, published: out.length > 0, current: info.version, latest, isNew: newer(latest, info.version), page: `https://github.com/${info.updates}/releases` };
 });
 
 app.whenReady().then(() => {
