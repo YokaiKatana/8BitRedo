@@ -6,8 +6,15 @@ export const KINDS = {
   single: { name: "Super Button", controls: ["press"], plugs: 1 },
   stick: { name: "Super Stick", controls: ["up", "left", "down", "right"], plugs: 2 },
   abxy: { name: "Super ABXY", controls: ["X", "Y", "A", "B"], plugs: 2 },
+  home1: { name: "Homemade button", controls: ["press"], plugs: 1, homemade: true },
+  home2: { name: "Homemade pair", controls: ["1", "2"], plugs: 1, homemade: true },
 };
 export const COLOURS = { match: "Match my keyboard", blue: "Blue", red: "Red", green: "Green", yellow: "Yellow" };
+export const LABEL_MAX = 14;
+const ownColour = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#76b900");
+export const cleanLabel = (text) => String(text ?? "").replace(/\p{C}/gu, "").trim().slice(0, LABEL_MAX);
+/** What people call it: the name they gave a homemade one, or what 8BitDo calls it. */
+export const extraName = (extra) => (KINDS[extra.kind].homemade && extra.label) || KINDS[extra.kind].name;
 
 /** Saved settings, minus anything that doesn't make sense. */
 export function load(raw) {
@@ -24,7 +31,8 @@ export function load(raw) {
       const code = item.codes?.[control];
       if (CODES.includes(code) && !codesUsed.has(code)) { codes[control] = code; codesUsed.add(code); }
     }
-    out[jack] = { kind: item.kind, colour: item.colour in COLOURS ? item.colour : "match", second, codes };
+    out[jack] = kind.homemade ? { kind: item.kind, colour: ownColour(item.colour), second, codes, label: cleanLabel(item.label) }
+      : { kind: item.kind, colour: item.colour in COLOURS ? item.colour : "match", second, codes };
   }
   return out;
 }
@@ -33,7 +41,7 @@ export function load(raw) {
 export const owner = (extras, jack) => JACKS.find((j) => extras[j] && (j === jack || extras[j].second === jack)) ?? null;
 
 /** New arrangement with one jack changed. Whatever was in the way is unplugged. */
-export function plugIn(extras, jack, kind, colour = "match", second = "") {
+export function plugIn(extras, jack, kind, colour = "match", second = "", label = "") {
   const old = extras[jack];
   const without = (from, j) => Object.fromEntries(Object.entries(from).filter(([k, e]) => k !== j && e.second !== j));
   let out = without(extras, jack);
@@ -47,6 +55,8 @@ export function plugIn(extras, jack, kind, colour = "match", second = "") {
   } else second = "";
   const keep = old && old.kind === kind && old.second === second;
   out[jack] = { kind, colour, second, codes: keep ? { ...old.codes } : {} };
+  if (KINDS[kind].homemade) Object.assign(out[jack], { colour: ownColour(colour), label: cleanLabel(label) });
+  else if (!(colour in COLOURS)) out[jack].colour = "match";
   return Object.fromEntries(JACKS.filter((j) => out[j]).map((j) => [j, out[j]]));
 }
 
@@ -55,6 +65,7 @@ export const everyControl = (extras) => JACKS.filter((j) => extras[j])
 
 export function controlName(jack, extra, control) {
   const where = extra.second ? `jacks ${jack} and ${extra.second}` : `jack ${jack}`;
+  if (KINDS[extra.kind].homemade) return `${extraName(extra)}${extra.kind === "home2" ? ` ${control}` : ""} (${where})`;
   if (extra.kind === "dual") return `Super Button ${control} (${where})`;
   if (extra.kind === "single") return `${extra.colour === "match" ? "" : COLOURS[extra.colour] + " "}Super Button (${where})`;
   return `${KINDS[extra.kind].name}: ${control} (${where})`;

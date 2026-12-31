@@ -160,6 +160,13 @@ function nameIt(title, value, action, then) {
   input.select();
 }
 
+function copyTo() {
+  const from = me.slot, name = (i) => { const x = u.profile(me.draft, i); return `Profile ${i + 1}${x.on ? `: ${x.name || "no name"}` : ""}`; };
+  const go = (to) => { el.close(); try { me.draft = u.copyProfile(me.draft, from, to); me.slot = to; stopLive(); say("good", `Copied to profile ${to + 1}. Change anything you like, then press Review and save.`); } catch (error) { say("warn", error.message); } };
+  const el = dialog([h("h2", {}, `Copy ${name(from)} to…`), [0, 1, 2].filter((i) => i !== from).map((i) => h("div", { class: "row" }, h("span", { class: "grow" }, name(i)), h("span", { class: "muted small" }, u.profile(me.draft, i).on ? "Its settings will be replaced" : "Not set up yet"), button("Copy here", () => go(i), { id: `copy to ${i}`, "aria-label": `Copy to profile ${i + 1}` }))),
+    p("Nothing changes on the controller until you save. Macro recordings aren't copied.", "muted small"), row(h("span", { class: "spacer" }), button("Cancel", () => el.close()))], { label: "Copy this profile" });
+}
+
 // ---- the picture ---------------------------------------------------------
 const BODIES = { lime: ["Lime green"], purple: ["Purple"], black: ["Black"], white: ["White"] };
 export const padColour = () => (store.get("pad_colour", "lime") in BODIES ? store.get("pad_colour", "lime") : "lime");
@@ -398,6 +405,7 @@ export function controllerPage(about, { allowButton, linuxSetup }) {
   if (!state) return [bar, message, head];
   const profiles = row(select("Profile", [0, 1, 2].map((i) => { const x = u.profile(me.draft, i); return [String(i), `Profile ${i + 1}${x.on ? `: ${x.name || "no name"}` : ", not set up"}${i === active ? " (in use)" : ""}`]; }), String(me.slot), (v) => { me.slot = Number(v); stopLive(); A.render(); }),
     prof.on && !locked && button("Rename", () => nameIt("Rename this profile", prof.name, "Rename", (name) => { me.draft = u.edit(me.draft, me.slot, "name", name); }), { disabled: me.busy }),
+    prof.on && !locked && button("Copy to…", copyTo, { id: "copy pad profile", disabled: me.busy }),
     prof.on && me.slot !== active && h("span", { class: "muted small" }, "Switch to it with the profile button on the controller."));
   if (locked) return [bar, message, head, card(p("The controller is in a different mode. Switch it to Xbox (X) mode, then press Read again to change its settings.", "warn"))];
   if (!prof.on) return [bar, message, head, profiles, card(h("h2", {}, `Profile ${me.slot + 1} isn't set up yet`), p("Set it up to start changing things. It begins with every button doing its normal job.", "muted"),

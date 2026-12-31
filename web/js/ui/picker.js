@@ -7,7 +7,7 @@ import { KEYBOARD_ACTIONS } from "../data/keys.js";
 import * as A from "./app.js";
 import { endCapture, startCapture } from "./capture.js";
 import { button, dialog, h, select } from "./dom.js";
-import { app } from "./state.js";
+import { app, desktop } from "./state.js";
 
 const p = (text, cls) => h("p", { class: cls }, text);
 const row = (...children) => h("div", { class: "row" }, children);
@@ -56,7 +56,7 @@ export function picker(position, name) {
 
   const choose = (next, problem = "") => {
     chosen = next;
-    const same = next && (next.macro ? macro && mac.sameMacro(next.macro, macro) : !macro && (next.action === null ? !now : hex(next.action) === nowRaw));
+    const same = next && (next.macro ? macro && mac.sameMacro(next.macro, macro) : !macro && (next.action === null ? !now : hex(next.action) === nowRaw && (!next.open || next.label === now)));
     preview.replaceChildren(h("strong", {}, `Now: ${current}`), h("strong", {}, `New: ${next?.label ?? "not chosen yet"}`), ...(problem ? [p(problem, "warn small")] : same ? [p("That's what it does already.", "muted small")] : []));
     apply.disabled = !next || same || !live;
   };
@@ -126,7 +126,48 @@ export function picker(position, name) {
         h("div", { class: "stack" }, h("h3", {}, "Wait"), row(wait, "milliseconds", button("Add wait", () => { const ms = Number(wait.value); if (Number.isInteger(ms) && ms > 0 && ms <= 60000) add({ wait: ms }); else choose(chosen, "A wait has to be between 1 and 60,000 milliseconds."); }))))];
   }
 
-  const modes = { action: ["One action", actions], shortcut: ["Shortcut", shortcut], macro: ["Macro", builder] };
+  // ---- open something
+  function opener() {
+    choose(null);
+    if (!desktop?.launchSet) return [p("Buttons can open apps, folders and websites when you use the desktop app. A web page isn't allowed to.", "muted")];
+    if (!app.launch.works) return [p("This works on the KDE Plasma desktop for now. Yours looks like a different one.", "muted")];
+    const area = h("div", { class: "stack" }), want = (target, title) => {
+      if (!A.spareFor(target)) return choose(null, "All five are in use. Clear a button that opens something first.");
+      choose({ action: A.spareAction(A.spareFor(target)), open: target, label: `Open ${title}` });
+    };
+    const kinds = {
+      app: ["App", () => {
+        const list = h("div", { class: "options", role: "radiogroup", "aria-label": "Apps" }, p("Looking for your apps…", "muted")), search = h("input", { type: "search", placeholder: "Search your apps", "aria-label": "Search your apps", oninput: () => fill() });
+        let apps = [];
+        const fill = () => {
+          const wanted = search.value.trim().toLowerCase(), found = apps.filter((a) => a.name.toLowerCase().includes(wanted));
+          choose(null);
+          list.replaceChildren(...(found.length ? found.map((a) => h("label", {}, h("input", { type: "radio", name: "app", onchange: () => want({ kind: "app", value: a.id }, a.name) }), a.name)) : [p("Nothing matches.", "muted")]));
+        };
+        desktop.launchApps().then((all) => { apps = all; if (list.isConnected) fill(); }, (error) => list.replaceChildren(p(error.message, "bad")));
+        return [row(search), list];
+      }],
+      folder: ["Folder", () => {
+        const shown = p("No folder chosen yet.", "muted");
+        return [row(button("Choose a folder", async () => { try { const f = await desktop.launchFolder(); if (f && shown.isConnected) { shown.textContent = f.value; want({ kind: "folder", value: f.value }, f.name); } } catch (error) { choose(null, error.message); } }, { primary: true })), shown];
+      }],
+      website: ["Website", () => [h("input", { type: "text", placeholder: "https://", "aria-label": "Web address", oninput: (e) => {
+        const typed = e.target.value.trim();
+        if (!typed) return choose(null);
+        try {
+          const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[^/]*:\d/.test(typed) ? typed : `https://${typed}`);
+          if (!/^https?:$/.test(url.protocol) || !/\.|^localhost$/.test(url.hostname) || url.username) throw new Error();
+          want({ kind: "website", value: url.href }, url.host.replace(/^www\./, ""));
+        } catch { choose(null, "Type a full web address, such as https://example.com"); }
+      } })]],
+    };
+    const pickers = Object.entries(kinds).map(([id, [title]]) => button(title, () => turn(id), { id: `open ${id}` }));
+    const turn = (id) => { pickers.forEach((b) => { const on = b.dataset.id === `open ${id}`; b.setAttribute("aria-pressed", String(on)); }); choose(null); area.replaceChildren(...kinds[id][1]()); };
+    turn("app");
+    return [h("div", { class: "row pickers" }, pickers), area, p("KDE does the opening, so 8BitRedo doesn't need to be running. You can have up to five.", "muted small")];
+  }
+
+  const modes = { action: ["One action", actions], shortcut: ["Shortcut", shortcut], macro: ["Macro", builder], open: ["Open something", opener] };
   const tabs = Object.entries(modes).map(([id, [title]]) => h("button", { type: "button", role: "tab", "data-id": `mode ${id}`, onclick: () => open(id) }, title));
   const open = (id) => {
     if (id === mode) return;
@@ -143,6 +184,7 @@ export function picker(position, name) {
     closing();
     if (result !== "apply" || !chosen) return;
     if (app.state !== shown || !A.canChange()) return A.say("warn", "The keyboard was read again while you were choosing. Nothing was changed.");
+    if (chosen.open) return A.putOpener(position, chosen.open, name);
     if (!chosen.macro) return A.applyOne(position, chosen.action, name);
     remember(chosen.macro.steps, chosen.items);
     A.putMacro(chosen.macro, `${name}: ${chosen.label}`);

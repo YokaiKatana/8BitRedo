@@ -42,6 +42,7 @@ main { overflow-y: auto; min-width: 0; padding: 14px 26px 24px; display: flex; f
 .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 2px; color: var(--muted); }
 .tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--green); font-weight: 700; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; } .row.top { align-items: flex-start; }
+.row.top > select { max-width: 250px; }
 .spacer { flex: 1; }
 .grow { flex: 1 1 260px; min-width: 0; }
 .stack { display: grid; gap: 10px; align-content: start; } .stack.tight { gap: 4px; }
@@ -65,6 +66,9 @@ ul { margin: 0; padding-left: 20px; } ol { margin: 0; padding-left: 22px; displa
 .extras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .extra { display: grid; gap: 4px; justify-items: center; padding: 12px; text-align: center; }
 .extra svg { width: 100%; height: 84px; } .extra svg text { font-family: "Noto Sans", system-ui, sans-serif; } .extra .ring, .extra .jack-name { display: none; }
+.extra.own { grid-column: 1 / -1; grid-template-columns: 150px 1fr; align-items: center; text-align: left; justify-items: start; padding: 6px 12px; } .extra.own svg { height: 64px; }
+.extra.show { background: var(--bg); border-radius: 8px; } .extra.show svg { height: 110px; }
+.pickers button[aria-pressed=true] { background: var(--purple); border-color: var(--green); font-weight: 700; }
 .board text { font-family: "Noto Sans", system-ui, sans-serif; pointer-events: none; }
 
 .pad { flex: 1 1 0; min-height: 300px; }
@@ -123,3 +127,17 @@ dialog > div { display: grid; gap: 14px; }
   main { padding: 14px; overflow: visible; } .board { flex: none; min-height: 0; aspect-ratio: 1000 / 622; } .slider { grid-template-columns: 110px minmax(60px, 1fr) 46px; } .jack { grid-template-columns: 1fr 1fr; } .jack h3, .jack .small { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: no-preference) { .board .ring { transition: opacity .1s; } }
+
+/* The cheat sheet: a sheet of white paper on screen, and the only thing that prints. */
+dialog.sheet { width: min(980px, calc(100vw - 32px)); }
+.paper { background: #fff; color: #1b1820; border-radius: 6px; padding: 20px 24px; display: grid; gap: 12px; }
+.paper .board { min-height: 0; aspect-ratio: 1000 / 622; width: min(100%, 720px); justify-self: center; } .paper .board [role=img] { pointer-events: none; }
+.paper .board .jack-name, .paper .board text[fill="#B5AEC6"] { fill: #1b1820; }
+.paper dl { margin: 0; columns: 2; column-gap: 28px; } .paper dl div { display: flex; gap: 10px; justify-content: space-between; border-bottom: 1px solid #ddd; padding: 4px 0; break-inside: avoid; }
+.paper dt { font-weight: 700; } .paper dd { margin: 0; text-align: right; }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  :root { color-scheme: light; } html, body { height: auto; overflow: visible; background: #fff; } body > :not(dialog.sheet), .no-print { display: none !important; }
+  dialog.sheet { position: static; margin: 0; width: auto; max-width: none; max-height: none; border: 0; padding: 0; background: #fff; overflow: visible; } dialog.sheet::backdrop { display: none; }
+  .paper { padding: 0; gap: 8px; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .paper .board { width: 175mm; } .paper h1 { font-size: 18px; } .paper dl { font-size: 11px; columns: 3; }
+}

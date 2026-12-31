@@ -131,3 +131,8 @@ test("data is consistent", () => {
   assert.equal(Object.keys(LOOKS).length, 7);
   const rule = file("../../packaging/linux/70-8bitredo.rules"); assert(file("../linux/8bitredo-setup.sh").includes(rule));
 });
+test("homemade buttons keep their name and colour", () => {
+  const e = ex.plugIn({}, "Y", "home2", "#ff8800", "", "  Big Red and more words "); assert.deepEqual(e.Y, { kind: "home2", colour: "#ff8800", second: "", codes: {}, label: "Big Red and mo" });
+  assert.deepEqual(ex.load(JSON.parse(JSON.stringify(e))), e); assert.equal(ex.controlName("Y", e.Y, "2"), "Big Red and mo 2 (jack Y)");
+  assert.equal(ex.load({ Y: { kind: "home1", colour: "url(x)" } }).Y.colour, "#76b900"); assert.equal(ex.plugIn(e, "Y", "dual", "#ff8800").Y.colour, "match");
+});

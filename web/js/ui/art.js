@@ -1,5 +1,5 @@
 // Original artwork, drawn as SVG: wordmark, keyboard, plug-in buttons and device pictures.
-import { JACKS, KINDS } from "../core/extras.js";
+import { JACKS, KINDS, extraName } from "../core/extras.js";
 import { KANA, LAYOUT } from "../data/keys.js";
 import { s } from "./dom.js";
 
@@ -28,21 +28,25 @@ const ringBox = (x, y, w, hgt) => s("g", { class: "ring", fill: "none" }, box(x,
 const ringDot = (x, y, r) => s("g", { class: "ring", fill: "none" }, dot(x, y, r, "none", { stroke: "#131019", "stroke-width": 10 }),
   dot(x, y, r, "none", { stroke: "#76B900", "stroke-width": 5.5 }));
 
+const paint = (extra, look) => BUTTONS[extra.colour] ?? (extra.colour.startsWith("#") ? extra.colour : look.button);
+const widthOf = (extra) => ({ dual: 3.8, home1: 2.7, home2: 3.8 }[extra.kind] ?? 1.8);
+
 /** Centre and radius of each button on one plugged-in extra. */
 function spots(jack, extra) {
   const cx = SLOT_X[jack] + SLOT_W / 2, cy = SLOT_Y + SLOT_H / 2;
-  const at = { dual: { B: [-0.9, 0, 0.7], A: [0.9, 0, 0.7] }, single: { press: [0, 0, 0.72] },
+  const at = { dual: { B: [-0.9, 0, 0.7], A: [0.9, 0, 0.7] }, single: { press: [0, 0, 0.72] }, home1: { press: [0, -0.22, 0.52] }, home2: { 1: [-0.9, -0.22, 0.52], 2: [0.9, -0.22, 0.52] },
     stick: { up: [0, -0.62, 0.27], left: [-0.62, 0, 0.27], down: [0, 0.62, 0.27], right: [0.62, 0, 0.27] },
     abxy: { X: [0, -0.52, 0.33], Y: [-0.52, 0, 0.33], A: [0.52, 0, 0.33], B: [0, 0.52, 0.33] } }[extra.kind];
   return KINDS[extra.kind].controls.map((c) => [c, cx + at[c][0], cy + at[c][1], at[c][2]]);
 }
 
 function extraArt(jack, extra, look, part) {
-  const cx = SLOT_X[jack] + SLOT_W / 2, cy = SLOT_Y + SLOT_H / 2, wide = extra.kind === "dual" ? 3.8 : 1.8;
-  const shell = extra.colour === "match" ? look.button_case : "#F1F0F2";
-  const plain = BUTTONS[extra.colour] ?? look.button;
+  const cx = SLOT_X[jack] + SLOT_W / 2, cy = SLOT_Y + SLOT_H / 2, wide = widthOf(extra), own = KINDS[extra.kind].homemade;
+  const shell = own ? "#3A3150" : extra.colour === "match" ? look.button_case : "#F1F0F2";
+  const plain = paint(extra, look);
   const out = [box(cx - wide / 2, cy - 0.78, wide, 1.7, 0.3, shade(shell, 0.6)), box(cx - wide / 2, cy - 0.88, wide, 1.7, 0.3, shell),
     text(SLOT_X[jack] + 0.16, SLOT_Y + 0.25, jack, 0.34, "#B5AEC6", { class: "jack-name" })];
+  if (own) out.push(text(cx, cy + 0.6, extraName(extra), 0.29, "#F1EEF7", { "font-weight": 500 }));
   if (extra.kind === "stick") out.push(dot(cx, cy, 0.34, shade(plain, 0.6)), dot(cx, cy - 0.05, 0.29, plain));
   for (const [control, x, y, r] of spots(jack, extra)) {
     let face;
@@ -61,12 +65,12 @@ function extraArt(jack, extra, look, part) {
 }
 
 /** One plug-in extra on its own, for the list of things to add. */
-export const extraPicture = (kind, colour, look) => s("svg", { viewBox: `${u(0.72)} 0 ${u(3.86)} ${u(2.1)}`, "aria-hidden": "true" },
-  extraArt("Y", { kind, colour }, look, (_, children) => s("g", {}, children)));
+export const extraPicture = (kind, colour, look, label = "") => s("svg", { viewBox: `${u(0.72)} 0 ${u(3.86)} ${u(2.1)}`, "aria-hidden": "true" },
+  extraArt("Y", { kind, colour, label }, look, (_, children) => s("g", {}, children)));
 
 const cables = (extras, look) => Object.entries(extras).flatMap(([jack, extra]) => {
   const plugs = [jack, extra.second].filter(Boolean).sort((a, b) => JACKS.indexOf(a) - JACKS.indexOf(b));
-  let colour = BUTTONS[extra.colour] ?? look.button;
+  let colour = paint(extra, look);
   if (Math.max(...rgb(colour)) < 110) colour = "#8D849F";
   return plugs.map((plug, i) => {
     const from = SLOT_X[jack] + SLOT_W / 2 + (plugs.length === 1 ? 0 : [-0.3, 0.3][i]);
@@ -89,7 +93,7 @@ function controlArt(name, x, r, look, powered) {
 
 /** Little round minus beside a plugged-in extra. */
 function minus(jack, extra, onremove) {
-  const x = SLOT_X[jack] + SLOT_W / 2 + (extra.kind === "dual" ? 1.9 : 0.9) + 0.33, y = SLOT_Y + SLOT_H / 2, label = `Remove the ${KINDS[extra.kind].name} from jack ${jack}`;
+  const x = SLOT_X[jack] + SLOT_W / 2 + widthOf(extra) / 2 + 0.33, y = SLOT_Y + SLOT_H / 2, label = `Remove the ${extraName(extra)} from jack ${jack}`;
   return s("g", { role: "button", class: "minus", tabindex: 0, "data-id": `minus_${jack}`, "aria-label": label, onclick: () => onremove(jack),
     onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onremove(jack); } } }, s("title", {}, label),
   dot(x, y, 0.33, "transparent"), dot(x, y, 0.25, "#2B2439", { stroke: "#B5AEC6", "stroke-width": 2.5 }), box(x - 0.12, y - 0.03, 0.24, 0.06, 0.02, "#F1EEF7"));

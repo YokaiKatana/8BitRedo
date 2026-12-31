@@ -1,7 +1,7 @@
 // What each page looks like.
 import { COVERS, NOT_COVERED, fileName, verify } from "../core/backup.js";
 import * as ex from "../core/extras.js";
-import { NAME_LIMIT, changesTo, cleanName, decodeAction, defaultAction, profileOf, sameKeys, unhex } from "../core/protocol.js";
+import { NAME_LIMIT, changesTo, cleanName, decodeAction, defaultAction, hex, profileOf, sameKeys, unhex } from "../core/protocol.js";
 import { describeSteps } from "../core/macros.js";
 import * as store from "../core/store.js";
 import { describe, report, supported } from "../core/webhid.js";
@@ -73,8 +73,9 @@ function notice() {
 }
 
 // ---- keys ----------------------------------------------------------------
-function keysTab() {
-  const { state, source, device, busy } = app;
+/** What every custom key and plug-in button does, and what each is called. */
+function jobs() {
+  const { state } = app;
   const mapped = {}, names = { ...POSITIONS, ...Object.fromEntries(Object.entries(CONTROL_HELP).map(([k, v]) => [k, v[0]])) };
   for (const m of [...state?.mappings ?? [], ...state?.macros ?? []]) if (!ex.CODES.includes(m.position)) mapped[m.position] = A.labelOf(m.position);
   for (const j of ex.JACKS) names[`jack_${j}`] = names[`slot_${j}`] = `Jack ${j}`;
@@ -83,6 +84,10 @@ function keysTab() {
     names[id] = name;
     if (job) mapped[id] = job;
   }
+  return { mapped, names };
+}
+function keysTab() {
+  const { state, source, device, busy } = app, { mapped, names } = jobs();
   const count = Object.keys(mapped).length;              // settings for empty jacks aren't shown, so aren't counted
   const pill = source === "live" ? ["live", "LIVE, USB CABLE"] : source === "sample" ? ["sample", "SAMPLE DATA, NOT YOUR KEYBOARD"]
     : ["", busy ? "WORKING…" : device ? "FOUND, NOT READ YET" : "NOT CONNECTED"];
@@ -95,6 +100,7 @@ function keysTab() {
     select("Keyboard colours", Object.entries(LOOKS).map(([k, v]) => [k, v.name]), app.edition, (v) => { app.edition = v; store.set("edition", v); A.render(); }),
     source !== "live" && button(source === "sample" ? "Close sample" : "Try the sample", A.toggleSample, { disabled: busy }),
     supported() && (device ? button("Read again", A.read, { disabled: busy }) : button("Connect", () => A.connect(), { primary: !state, disabled: busy })),
+    state && button("Cheat sheet", cheatSheet),
     state && button("Back up", A.saveNow, { primary: true, disabled: busy })),
     !supported() && browserCard(),
     h("div", { class: "board" }, keyboard({ look: look(), extras: app.extras, mapped, names, selected: app.selected, profile: state?.profile, powered: source === "live",
@@ -105,25 +111,41 @@ function keysTab() {
 
 const focusOn = (id) => document.querySelector(`.board [data-id="${id}"]`)?.focus();
 function addExtra(jack) {
-  let colour = store.get("extra_colour", "match");
+  let colour = store.get("extra_colour", "match") in ex.COLOURS ? store.get("extra_colour", "match") : "match";
   const list = h("div", { class: "extras" });
   const add = (kind) => { el.close(); app.notice = null; const next = ex.plugIn(app.extras, jack, kind, colour);
     app.selected = `pad_${jack}_${ex.KINDS[kind].controls[0]}`; A.setExtras(next); focusOn(app.selected); };
-  const fill = () => list.replaceChildren(...Object.entries(ex.KINDS).map(([kind, { name, plugs }]) => {
+  const fill = () => list.replaceChildren(...Object.entries(ex.KINDS).filter(([, k]) => !k.homemade).map(([kind, { name, plugs }]) => {
     const next = ex.plugIn(app.extras, jack, kind, colour), fits = Object.keys(app.extras).every((j) => next[j]);
     return h("button", { type: "button", class: "extra", "data-id": `add ${kind}`, disabled: !fits, onclick: () => add(kind) }, extraPicture(kind, colour, look()),
       h("strong", {}, name), h("span", { class: "muted small" }, !fits ? "Needs two empty jacks" : plugs === 2 ? `Uses jacks ${jack} and ${next[jack].second}` : "Uses one jack"));
-  }));
+  }), h("button", { type: "button", class: "extra own", "data-id": "add homemade", onclick: () => { el.close(); homemade(jack); } }, extraPicture("home2", "#76b900", look(), "My buttons"),
+    h("span", { class: "stack tight" }, h("strong", {}, "Homemade"), h("span", { class: "muted small" }, "Your own button, with your name and colour"))));
   fill();
   const el = dialog([h("h2", {}, `What's in jack ${jack}?`), list,
     row(select("Colour", Object.entries(ex.COLOURS), colour, (v) => { colour = v; store.set("extra_colour", v); fill(); }), h("span", { class: "spacer" }), button("Cancel", () => el.close()))],
   { label: `Add to jack ${jack}` });
 }
+/** Adds or edits a button you've made yourself. */
+function homemade(jack) {
+  const old = app.extras[jack], own = old && ex.KINDS[old.kind].homemade ? old : null;
+  let kind = own?.kind ?? "home1", colour = own?.colour ?? "#76b900";
+  const shown = h("div", { class: "extra show" }), draw = () => shown.replaceChildren(extraPicture(kind, colour, look(), ex.cleanLabel(name.value) || undefined));
+  const name = h("input", { type: "text", maxlength: ex.LABEL_MAX, value: own?.label ?? "", placeholder: "Name, such as Big Red", "aria-label": "Name", oninput: () => draw(), onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } } });
+  const done = () => { el.close(); app.notice = null; const next = ex.plugIn(app.extras, jack, kind, colour, "", name.value); app.selected = `pad_${jack}_${ex.KINDS[kind].controls[0]}`; A.setExtras(next); focusOn(app.selected); };
+  draw();
+  const el = dialog([h("h2", {}, `Homemade button in jack ${jack}`), shown, name,
+    row(select("How many buttons", [["home1", "One button"], ["home2", "Two buttons"]], kind, (v) => { kind = v; draw(); }),
+      h("label", { class: "check" }, h("input", { type: "color", value: colour, "aria-label": "Colour", oninput: (e) => { colour = e.target.value; draw(); } }), "Colour")),
+    p("Use a 3.5 mm stereo plug and simple push switches. One goes between the tip and the sleeve, the second between the ring and the sleeve. Never connect power.", "muted small"),
+    row(h("span", { class: "spacer" }), button("Cancel", () => el.close()), button(own ? "Save" : "Add", done, { primary: true }))], { label: "Homemade button" });
+  name.focus();
+}
 function removeExtra(jack) {
   const before = app.extras, gone = before[jack];
   app.selected = `slot_${jack}`;
   app.undoExtras = before;
-  app.notice = { kind: "good", text: `${ex.KINDS[gone.kind].name} removed from the picture. Nothing on your keyboard changed.`, action: "extras" };
+  app.notice = { kind: "good", text: `${ex.extraName(gone)} removed from the picture. Nothing on your keyboard changed.`, action: "extras" };
   A.setExtras(ex.plugIn(before, jack, ""));
   focusOn(app.selected);
 }
@@ -138,7 +160,7 @@ function details() {
   if (CONTROL_HELP[id]) words = CONTROL_HELP[id];
   else if (/^(slot|jack)_/.test(id ?? "")) {
     const holder = ex.owner(app.extras, id.slice(-1));
-    words = [`Jack ${id.slice(-1)}`, holder ? `${ex.KINDS[app.extras[holder].kind].name} plugged in.` : "Nothing plugged in.", ""];
+    words = [`Jack ${id.slice(-1)}`, holder ? `${ex.extraName(app.extras[holder])} plugged in.` : "Nothing plugged in.", ""];
     if (app.finder.phase === "idle") act = holder ? button("Remove it", () => removeExtra(holder)) : button("Add a button", () => addExtra(id.slice(-1)), { primary: true });
   } else if (plug && !plug.code) {
     words = [plug.name, "I don't know which code this button uses yet.", "Find my buttons, on the Plug-in buttons tab, works it out in about a minute."];
@@ -157,7 +179,7 @@ function details() {
 function buttonsTab() {
   const f = app.finder, idle = f.phase === "idle", listening = f.phase === "listening";
   const edit = (jack, part) => { const e = app.extras[jack] ?? { kind: "", colour: "match", second: "" };
-    const n = { ...e, ...part }; A.setExtras(ex.plugIn(app.extras, jack, n.kind, n.colour, n.second)); };
+    const n = { ...e, ...part }; A.setExtras(ex.plugIn(app.extras, jack, n.kind, n.colour, n.second, n.label)); };
   const pane = h("div", { id: "pane", class: `pane${listening ? " on" : ""}`, tabindex: listening ? 0 : -1, role: "status", "data-id": "pane",
     onkeydown: (e) => { if (!listening || e.repeat || e.key === "Tab") return; e.preventDefault(); A.heard(e.key); },
     onblur: () => { if (app.finder.phase === "listening" && pane.isConnected) pane.textContent = "Paused. Click here to carry on."; },
@@ -167,7 +189,7 @@ function buttonsTab() {
       const e = app.extras[j], holder = ex.owner(app.extras, j), found = e && Object.keys(e.codes).length, total = e && ex.KINDS[e.kind].controls.length;
       return h("div", { class: "jack" }, h("h3", {}, `Jack ${j}`),
         select(`What's in jack ${j}`, [["", "Nothing"], ...Object.entries(ex.KINDS).map(([k, v]) => [k, v.name + (v.plugs === 2 ? " (2 plugs)" : "")])], e?.kind ?? "", (kind) => edit(j, { kind }), { disabled: !idle }),
-        e && e.kind !== "abxy" ? select(`Colour for jack ${j}`, Object.entries(ex.COLOURS), e.colour, (colour) => edit(j, { colour }), { disabled: !idle }) : h("span"),
+        e && ex.KINDS[e.kind].homemade ? button("Name and colour", () => homemade(j), { id: `homemade ${j}`, disabled: !idle }) : e && e.kind !== "abxy" ? select(`Colour for jack ${j}`, Object.entries(ex.COLOURS), e.colour, (colour) => edit(j, { colour }), { disabled: !idle }) : h("span"),
         e?.second ? select(`Second plug for jack ${j}`, ex.JACKS.filter((k) => k !== j).map((k) => [k, `Second plug: jack ${k}`]), e.second, (second) => edit(j, { second }), { disabled: !idle }) : h("span"),
         h("span", { class: "muted small" }, e ? (found === total ? "Buttons found" : `${found} of ${total} buttons found`) : holder ? `Used by the second plug from jack ${holder}` : ""));
     }))),
@@ -191,7 +213,7 @@ function askName(title, value, text, action, then) {
 }
 const describeKeys = ({ keys, macros = [] }) => {
   const names = Object.fromEntries(ex.everyControl(app.extras).map(([j, c]) => [app.extras[j].codes[c], ex.controlName(j, app.extras[j], c)]));
-  return [...keys.map(([position, raw]) => [position, decodeAction(Array.from(unhex(raw))).name]), ...macros.map((m) => [m.position, A.macroLabel(m)])]
+  return [...keys.map(([position, raw]) => [position, A.opens(raw) ?? decodeAction(Array.from(unhex(raw))).name]), ...macros.map((m) => [m.position, A.macroLabel(m)])]
     .filter(([position]) => !ex.CODES.includes(position) || names[position]).map(([position, job]) => `${names[position] ?? POSITIONS[position]}: ${job}`);
 };
 const settingCount = (n) => `${n} setting${n === 1 ? "" : "s"}`;
@@ -236,6 +258,22 @@ function profilesTab() {
           button("Delete", () => { const el = dialog([h("h2", {}, `Delete ${s.name}?`), p("This removes your saved copy. It doesn't change the keyboard, and it can't be undone."),
             row(h("span", { class: "spacer" }), button("Keep it", () => el.close()), button("Delete", () => el.close("yes")))], { label: `Delete ${s.name}?`, onclose: (r) => { if (r === "yes") { store.removeProfile(s.id); A.say("good", `Deleted ${s.name}.`); } } }); }, { id: `delete ${s.id}`, "aria-label": `Delete ${s.name}` }));
       })) : p("None saved yet.", "muted"))];
+}
+
+// ---- cheat sheet ---------------------------------------------------------
+function cheatSheet() {
+  const { state } = app, { mapped, names } = jobs(), jacks = Object.entries(app.extras);
+  const order = (id) => (/^pad_/.test(id) ? 1000 + ex.JACKS.indexOf(id[4]) : Number(id));
+  const lines = Object.entries(mapped).sort((a, b) => order(a[0]) - order(b[0]));
+  const problem = p("", "bad");
+  const el = dialog([h("div", { class: "row no-print" }, h("h2", { class: "grow" }, "Cheat sheet"), button("Close", () => el.close()),
+    desktop?.savePdf && button("Save as PDF", async () => { try { const file = await desktop.savePdf(); problem.className = "good"; problem.textContent = file && `Saved ${file}.`; } catch (error) { problem.className = "bad"; problem.textContent = `I couldn't save it. ${error.message}`; } }),
+    button("Print", () => print(), { primary: true })), h("div", { class: "no-print" }, problem),
+  h("div", { class: "paper" }, h("h1", {}, state.profile || "My keyboard"), h("div", { class: "board" }, keyboard({ look: look(), extras: app.extras, mapped, names, selected: null, profile: state.profile, powered: true }, () => {})),
+    lines.length ? h("dl", {}, lines.map(([id, job]) => h("div", {}, h("dt", {}, names[id]), h("dd", {}, job)))) : p("No custom keys yet."),
+    p(`${app.source === "sample" ? "Sample data. " : ""}Made with 8BitRedo.${jacks.length ? "" : " Nothing is plugged into the jacks."}`, "small"))], { label: "Cheat sheet" });
+  el.classList.add("sheet");
+  for (const part of el.querySelectorAll(".paper [tabindex]")) { part.removeAttribute("tabindex"); part.setAttribute("role", "img"); }
 }
 
 // ---- backups -------------------------------------------------------------
@@ -300,6 +338,12 @@ const stage = (m) => Object.entries(m.ours).some(([k, v]) => v === "verified" &&
 const official = (m) => m.official.length ? `${SOFTWARE[m.software]}: ${m.official.join(", ").toLowerCase()}.` : `${SOFTWARE[m.software]} only updates its firmware.`;
 const deviceArt = (m) => drawing(m, m.key === A.KEYBOARD ? look() : padColour());
 
+function reportLink(name, plugged) {
+  const full = JSON.stringify(report(plugged), null, 1), small = JSON.stringify(report(plugged)), fits = [full, small].find((t) => encodeURIComponent(t).length < 5500);
+  const body = `**Device:** ${name}\n**How it was connected:** ${[...new Set(plugged.map((d) => describe(d).connection))].join(", ")}\n**8BitRedo:** ${A.VERSION}\n\n**What would you like to change on it?**\n\n\n**Details from the app:**\n${fits ? `\`\`\`json\n${fits}\n\`\`\`` : "(Press Copy details in the app, then paste them here.)"}\n`;
+  return `https://github.com/YokaiKatana/8BitRedo/issues/new?${new URLSearchParams({ title: `Add support: ${name}`, body })}`;
+}
+
 function devicePage(key) {
   const m = MODELS.find((x) => x.key === key), plugged = app.others.filter((d) => describe(d).key === key);
   if (!m && !plugged.length) return [h("h1", {}, "That device isn't connected"), row(button("All devices", () => A.go("all")))];
@@ -312,8 +356,9 @@ function devicePage(key) {
         button("Remove from my devices", () => A.keepDevice(key, false)))),
     m && Object.keys(m.ours).length && card(h("h2", {}, "Progress in 8BitRedo"), h("div", { class: "two" }, parts(m.connections), parts(m.ours))),
     plugged.length && card(h("h2", {}, "What I can see"), plugged.map((d) => p(`${d.productName || "No name given"}, USB ID ${describe(d).id}`)),
-      p("To help add support, copy these details into a GitHub issue. They describe how the device connects, with no serial number, and nothing was sent to it.", "muted"),
-      row(copyButton(JSON.stringify(report(plugged), null, 1), "Copy details")))];
+      p("These details describe how the device connects. They don't include a serial number, and nothing was sent to it.", "muted"),
+      ...(key === NEXT ? [] : [p("Want it supported? This opens a filled-in report on GitHub. Nothing is shared until you read it and press Create there.", "muted")]),
+      row(key !== NEXT && h("a", { class: "button primary", href: reportLink(m?.name ?? describe(plugged[0]).name, plugged), target: "_blank", rel: "noopener noreferrer" }, "Help add this device"), copyButton(JSON.stringify(report(plugged), null, 1), "Copy details")))];
   return key === NEXT ? controllerPage(about, { notice, allowButton, linuxSetup }) : about;
 }
 
@@ -370,6 +415,10 @@ function settings() {
           : p(supported() ? "Look for an install icon in your browser's address bar, or an Install option in its menu." : "This needs Chrome, Chromium, Edge or a similar browser.")]),
     A.isLinux && desktop && card(h("h2", {}, "Permission to use your devices"), app.system.ready ? p("All set.", "good") : [p("Needs setting up, or updating for this version.", "warn"), row(allowButton())], linuxWhy()),
     A.isLinux && !desktop && card(h("h2", {}, "Linux setup"), linuxSteps(), linuxWhy(), p('To undo it, run the same command with --remove on the end.', "muted small")),
+    app.launch.works && card(h("h2", {}, "Buttons that open things"), ...(Object.values(app.launch.slots).some(Boolean) ? [h("div", { class: "backups" }, Object.entries(app.launch.slots).filter(([, t]) => t).map(([slot, t]) => {
+      const inUse = app.state?.mappings.some((x) => x.action?.raw === hex(A.spareAction(slot)));
+      return h("div", { class: "backup" }, h("div", { class: "grow stack tight" }, h("strong", {}, `Open ${t.name}`), p(`Uses the spare key ${slot}${inUse ? ". A button on your keyboard uses it, so change that first." : ""}`, "muted small")), button("Remove", () => A.removeOpener(slot), { id: `forget ${slot}`, disabled: inUse, "aria-label": `Remove Open ${t.name}` }));
+    }))] : [p("None yet. Click a key or button on the Keys tab, press Change action, then choose Open something.", "muted")])),
     card(h("h2", {}, "Welcome tour"), row(button("Show it again", () => firstRun(() => {})))),
     card(h("h2", {}, "About"), p(`8BitRedo ${A.VERSION}. A community project for 8BitDo owners. It isn't made or endorsed by 8BitDo, and it never updates firmware.`),
       p(desktop ? "Your settings, profiles and backups stay on this computer. It only goes online to check for updates or firmware." : "Your settings, profiles and backups stay in this browser. Nothing is sent anywhere.", "muted"))];

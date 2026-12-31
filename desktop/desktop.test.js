@@ -57,3 +57,24 @@ test("the controller is borrowed, read and always given back", async () => {
   assert.equal(await borrow.hold((s) => seen.push(s), ["/no/such/thing"]), false); assert.equal(seen.at(-1), null);
   assert.equal(await borrow.hold(() => {}), false, "no controller here, so it says so");
 });
+
+test("buttons that open things: fixed launchers, checked targets, nothing run as a command", async () => {
+  const launch = require("./launch.js"), { execFileSync } = require("node:child_process"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "8br-")), bin = path.join(dir, "bin"), log = path.join(dir, "log"), keys = path.join(dir, "keys");
+  const env = { HOME: dir, PATH: `${bin}:${process.env.PATH}`, XDG_CURRENT_DESKTOP: "KDE", XDG_DATA_DIRS: path.join(dir, "share") };
+  fs.mkdirSync(bin); fs.mkdirSync(path.join(dir, "share/applications"), { recursive: true });
+  // Stands in for KDE: remembers the last keys it was given.
+  fs.writeFileSync(path.join(bin, "gdbus"), `#!/bin/sh\necho "$*" >> ${log}\ncase "$*" in *setForeignShortcutKeys*) for a; do last=$a; done; echo "$last" > ${keys};; *shortcutKeys*) cat ${keys} 2>/dev/null;; esac\nexit 0\n`, { mode: 0o755 });
+  for (const tool of ["gio", "xdg-open"]) fs.writeFileSync(path.join(bin, tool), `#!/bin/sh\nfor a; do printf '[%s]' "$a"; done > ${dir}/opened\n`, { mode: 0o755 });
+  const app = (name, more = "") => fs.writeFileSync(path.join(dir, `share/applications/${name}.desktop`), `[Desktop Entry]\nType=Application\nName=${name}\nExec=x\n${more}\n[Desktop Action a]\nName=No\n`);
+  app("Steam"); app("Hidden", "NoDisplay=true"); app("Shell", "Terminal=true"); app("Gnome", "OnlyShowIn=GNOME;"); app("Aa");
+  assert.deepEqual(launch.apps(env).map((a) => a.name), ["Aa", "Steam"]);
+  const steam = launch.apps(env)[1].id, run = (key) => { execFileSync("/bin/sh", [path.join(__dirname, "launch.sh"), key], { env }); return fs.readFileSync(path.join(dir, "opened"), "utf8"); };
+  assert.equal((await launch.set("F14", { kind: "app", value: steam, name: "ignored" }, env)).F14.name, "Steam"); assert.equal(run("F14"), `[launch][${steam}]`);
+  const entry = path.join(dir, ".local/share/applications/8bitredo-open-f14.desktop"), before = fs.readFileSync(entry, "utf8"), calls = fs.readFileSync(log, "utf8").split("\n").length;
+  await launch.set("F14", { kind: "website", value: "https://example.com/$(id);`id`" }, env); assert.equal(fs.readFileSync(entry, "utf8"), before); assert.equal(fs.readFileSync(log, "utf8").split("\n").length, calls + 1);
+  assert.equal(run("F14"), "[https://example.com/$(id);%60id%60]");
+  for (const [kind, value] of [["website", "javascript:alert(1)"], ["website", "file:///etc"], ["website", "https://me:pw@example.com"], ["folder", "/nope"], ["folder", "tmp"], ["folder", "/tmp\nx"], ["app", "/bin/sh"], ["other", "x"], ["app", undefined]]) await assert.rejects(launch.set("F15", { kind, value }, env));
+  await assert.rejects(launch.set("../x", { kind: "folder", value: "/tmp" }, env)); await assert.rejects(launch.set("F14", { kind: "folder", value: "/tmp" }, { ...env, XDG_CURRENT_DESKTOP: "GNOME" }), /KDE/);
+  assert.equal((await launch.remove("F14", env)).F14, null); assert(!fs.existsSync(entry)); assert.throws(() => run("F14"));
+  fs.writeFileSync(path.join(bin, "gdbus"), "#!/bin/sh\nexit 0\n", { mode: 0o755 }); await assert.rejects(launch.set("F16", { kind: "folder", value: "/tmp" }, env), /already using F16/); assert.equal(launch.state(env).slots.F16, null);
+});

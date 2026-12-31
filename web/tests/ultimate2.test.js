@@ -85,3 +85,13 @@ test("live lights send only that style's colours and never store them", async ()
   await assert.rejects(c.showLights(1, { block: wanted, theme: 9 }));
   assert(u.sameLights({ block: wanted, theme: 5 }, { block: now.block, theme: 5 }, 1)); assert(!u.sameLights({ block: wanted, theme: 4 }, { block: now.block, theme: 4 }, 1));
 });
+test("copies a profile without touching the others or the recordings", async () => {
+  const start = (await read(new FakePad())).block;
+  let b = u.edit(u.edit(u.edit(u.setUp(start, 0, "Racing"), 0, "button", 0x2000, "PL"), 0, "mine", "#123456", 5), 0, "sticks", 30, 0);
+  assert.throws(() => u.copyProfile(b, 1, 2), /isn't set up/); assert.throws(() => u.copyProfile(b, 0, 0), /different/);
+  const c = u.copyProfile(b, 0, 2); assert.deepEqual(u.profile(c, 2), u.profile(b, 0)); assert.deepEqual(u.profile(c, 0), u.profile(b, 0)); assert(!u.profile(c, 1).on);
+  b = u.setUp(c, 1, "Shooter"); b.fill(7, 500 + 216 + 60, 500 + 216 + 100); const d = u.copyProfile(b, 2, 1);
+  assert.equal(u.profile(d, 1).name, "Racing"); assert.deepEqual(d.subarray(500, 1148), b.subarray(500, 1148));
+  new DataView(b.buffer).setUint32(224 + 4, 0x12340000, true); assert.equal(u.profile(u.copyProfile(b, 0, 1), 1).buttons.A, u.NORMAL.A);
+  const pad = new FakePad(); await save(pad, () => c); assert.equal(u.profile(pad.saved, 2).name, "Racing");
+});

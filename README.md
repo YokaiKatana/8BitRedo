@@ -9,9 +9,12 @@ A community project. It isn't made or endorsed by 8BitDo.
 ## What it does
 
 - **Keys and plug-in Super Buttons:** single actions, shortcuts like Ctrl + C, and macros
-- **Ultimate 2 Wireless controller:** buttons, back paddles, sticks, triggers, vibration, lights and its three profiles
+- **Buttons that open things:** an app, a folder or a website, on KDE Plasma with the desktop app
+- **Homemade buttons:** give your own plug-in button a name and colour
+- **Ultimate 2 Wireless controller:** buttons, back paddles, sticks, triggers, vibration, lights and its three profiles, which you can copy between
 - **Profiles:** save as many keyboard profiles as you like and swap them in
 - **Key and button tests:** see every press light up, including over Bluetooth
+- **Cheat sheet:** one page showing what every custom key does, to print or save as a PDF
 - **Safety first:** a backup before every change, and a full read-back afterwards
 
 It never updates firmware. That belongs to 8BitDo's own software.
@@ -30,9 +33,10 @@ This is a beta. "Confirmed" means tried on real hardware by us.
 | Backs up and restores | Confirmed | Built, not confirmed yet |
 | Key or button test | Confirmed | Confirmed |
 | Shortcuts | Built, not confirmed yet | Not applicable |
+| Buttons that open things | Built, not confirmed yet | Not applicable |
 | Macros | Built, not confirmed yet | Not supported yet |
 
-The app also lists every other device 8BitDo's own software can customise. Own one? [Help us add it](CONTRIBUTING.md).
+The app also lists every other device 8BitDo's own software can customise. Own one? Plug it in, open its page and press **Help add this device**, or [write the code](CONTRIBUTING.md).
 
 ## Install
 
@@ -66,6 +70,7 @@ Close 8BitDo's own software before connecting. For the keyboard, use the USB cab
 
 - Use it at your own risk. We're careful, but this isn't official software.
 - On KDE, a key test pauses your desktop's own shortcuts, then puts them back even if the app crashes.
+- Buttons that open things use the spare keys F14 to F18, so you can have five. Remove any you no longer want in Settings before uninstalling.
 - Macros can be read back from the keyboard, so don't put passwords in them.
 - Psst: some codes from the 80s still work on the controller page.
 

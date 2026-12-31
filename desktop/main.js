@@ -9,6 +9,7 @@ const linux = require("./linux.js");
 const shortcuts = require("./shortcuts.js");
 const borrow = require("./borrow.js");
 const firmware = require("./firmware.js");
+const launch = require("./launch.js");
 const { newer } = require("./version.js");
 const info = require("./package.json");
 
@@ -77,9 +78,9 @@ function openArcade() {
   return true;
 }
 
-const handle = (name, work) => ipcMain.handle(name, async (event) => {
+const handle = (name, work) => ipcMain.handle(name, async (event, ...details) => {
   if (!ours(event.senderFrame?.url)) throw new Error("Not allowed");
-  try { return { ok: true, value: await work() }; } catch (error) { return { ok: false, error: error.message }; }
+  try { return { ok: true, value: await work(...details) }; } catch (error) { return { ok: false, error: error.message }; }
 });
 handle("permission", () => ({ needed: process.platform === "linux", ready: linux.ready() }));
 handle("allow", () => linux.allow());
@@ -88,7 +89,21 @@ handle("borrow-pad", () => borrow.hold((state) => { if (win && !win.webContents.
 handle("return-pad", () => borrow.release());
 handle("rumble-left", () => borrow.rumble("left"));
 handle("rumble-right", () => borrow.rumble("right"));
-handle("arcade", openArcade);
+handle("arcade", () => openArcade());
+handle("launch-state", () => launch.state());
+handle("launch-apps", () => launch.apps());
+handle("launch-set", (key, target) => launch.set(key, target));
+handle("launch-remove", (key) => launch.remove(key));
+handle("launch-folder", async () => {
+  const { canceled, filePaths: [value] } = await dialog.showOpenDialog(win, { title: "Choose a folder", properties: ["openDirectory"] });
+  return canceled || !value ? null : { value, name: path.basename(value) || value };
+});
+handle("save-pdf", async () => {
+  const { canceled, filePath } = await dialog.showSaveDialog(win, { title: "Save the cheat sheet", defaultPath: path.join(app.getPath("documents"), "8BitRedo cheat sheet.pdf"), filters: [{ name: "PDF", extensions: ["pdf"] }] });
+  if (canceled || !filePath) return "";
+  await fs.promises.writeFile(filePath, await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true }));
+  return path.basename(filePath);
+});
 handle("hold-shortcuts", () => shortcuts.hold());
 handle("release-shortcuts", () => shortcuts.release());
 handle("hold-controller", () => linux.hold());
@@ -116,6 +131,7 @@ app.whenReady().then(() => {
   protocol.handle("app", serve);
   allowDevices(session.defaultSession);
   open();
+  launch.refresh().catch(() => {});
   app.on("activate", () => { if (!win) open(); });
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

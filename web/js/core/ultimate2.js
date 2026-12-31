@@ -71,6 +71,7 @@ const SECTIONS = {
   spin: { at: (s) => 1244 + 16 * s, fresh: (v, o) => { v.setUint32(o + 4, 0xcc6200, true); v.setUint32(o + 8, 0xcc0000, true); v.setUint8(o + 12, 7); } },
   mine: { at: (s) => 1292 + 100 * s, fresh: (v, o) => { for (let i = 0; i < 24; i++) v.setUint32(o + 4 + 4 * i, 0x7e3200, true); } },
 };
+const SIZES = { rumble: 12, sticks: 8, triggers: 8, special: 8, mapping: 92, triggerRumble: 8, glow: 12, spin: 16, mine: 100 };
 const colour = (n) => `#${(n & 0xffffff).toString(16).padStart(6, "0")}`;
 const uncolour = (text) => { if (!/^#[0-9a-f]{6}$/i.test(text)) throw new DeviceError("That isn't a colour."); return parseInt(text.slice(1), 16); };
 const percent = (f) => (Number.isFinite(f) ? Math.round(Math.min(1, Math.max(0, f)) * 100) : 100);
@@ -113,6 +114,20 @@ export function setUp(block, s, name) {
   if (v.getUint32(1172 + 12 * s, true) !== ON) v.setUint32(1172 + 12 * s, 0x20190000, true);      // motion stays off
   v.setUint32(4 * s, ON, true);
   return edit(out, s, "name", name);
+}
+
+/** Copies one profile's settings over another. Macro recordings stay where they are, so a button that plays one goes back to normal. */
+export function copyProfile(block, from, to) {
+  if (![from, to].every((s) => [0, 1, 2].includes(s)) || from === to) throw new DeviceError("Choose a different profile to copy to.");
+  const source = profile(block, from);
+  if (!source.on) throw new DeviceError("That profile isn't set up yet.");
+  const out = profile(block, to).on ? block.slice() : setUp(block, to, `Profile ${to + 1}`), v = view(out);
+  const move = (at, size) => out.copyWithin(at(to), at(from), at(from) + size);
+  for (const [name, { at }] of Object.entries(SECTIONS)) move(at, SIZES[name]);
+  move((s) => 20 + 32 * s, 32);                          // name
+  move((s) => 1172 + 12 * s, 12);                        // motion
+  if (v.getUint32(SECTIONS.mapping.at(to), true) === ON) BUTTONS.forEach((b, i) => { const o = SECTIONS.mapping.at(to) + 4 + 4 * i; if (!SETTABLE.has(v.getUint32(o, true))) v.setUint32(o, NORMAL[b], true); });
+  return out;
 }
 
 /** Returns a copy with one thing changed. */

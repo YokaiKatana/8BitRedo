@@ -15,7 +15,7 @@ INFO = json.loads((HERE / "package.json").read_text())
 VERSION, ELECTRON = INFO["version"].replace("-", "~"), INFO["electron"]
 BASE = f"https://github.com/electron/electron/releases/download/v{ELECTRON}/"
 ZIP = f"electron-v{ELECTRON}-linux-x64.zip"
-APP_FILES = ["package.json", "main.js", "preload.js", "linux.js", "shortcuts.js", "borrow.js", "padgrab.py", "firmware.js", "version.js"]
+APP_FILES = ["package.json", "main.js", "preload.js", "linux.js", "shortcuts.js", "borrow.js", "padgrab.py", "firmware.js", "version.js", "launch.js", "launch.sh"]
 
 CONTROL = f"""Package: 8bitredo
 Version: {VERSION}
@@ -24,7 +24,7 @@ Maintainer: The 8BitRedo community <noreply@localhost>
 Section: utils
 Priority: optional
 Depends: libgtk-3-0t64 | libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0t64 | libatspi2.0-0, libuuid1, libasound2t64 | libasound2, libgbm1, udev
-Recommends: python3, dbus-bin, fonts-noto-cjk
+Recommends: python3, dbus-bin, libglib2.0-bin, fonts-noto-cjk
 Installed-Size: @SIZE@
 Description: Customise 8BitDo keyboards and controllers
  Change what the keys, buttons and plug-in Super Buttons do on supported 8BitDo

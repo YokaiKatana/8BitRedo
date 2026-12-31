@@ -140,7 +140,34 @@ export function labelOf(position) {
   if (macro) return macroLabel(macro);
   const m = app.state?.mappings.find((x) => x.position === position);
   if (!m || (ex.CODES.includes(position) && m.action?.raw === hex(NOTHING))) return null;
-  return mappingLabel(m);
+  return opens(m.action?.raw) ?? mappingLabel(m);
+}
+
+// ---- buttons that open things (desktop app) --------------------------------
+const SPARE = { F14: 0x69, F15: 0x6a, F16: 0x6b, F17: 0x6c, F18: 0x6d };
+export const spareAction = (key) => encodeAction(0x07, SPARE[key]);
+/** "Open Steam" for a key that's set up to open something, otherwise null. */
+export function opens(raw) {
+  const key = Object.keys(SPARE).find((k) => hex(spareAction(k)) === raw), target = key && app.launch.slots[key];
+  return target ? `Open ${target.name}` : null;
+}
+/** Which spare key to use: the one that already opens this, or one no button or saved profile needs. */
+export function spareFor(target) {
+  const { slots } = app.launch, keys = Object.keys(SPARE), saved = JSON.stringify(store.profiles());
+  const used = (k) => { const raw = hex(spareAction(k)); return app.state?.mappings.some((m) => m.action?.raw === raw) || saved.includes(`"${raw}"`); };
+  return keys.find((k) => slots[k]?.kind === target.kind && slots[k].value === target.value) ?? keys.find((k) => !slots[k] && !used(k)) ?? keys.find((k) => !used(k)) ?? null;
+}
+export async function putOpener(position, target, name) {
+  if (!canChange()) return;
+  try {
+    const key = spareFor(target);
+    if (!key) throw new DeviceError("All five spare keys are in use. Clear a button that opens something first, or remove it from any saved profile.");
+    app.launch.slots = await desktop.launchSet(key, target);
+    await applyOne(position, spareAction(key), name);
+  } catch (error) { say("bad", `${error.message.replace(/^Error: /, "")} Nothing on the keyboard was changed.`); }
+}
+export async function removeOpener(key) {
+  try { app.launch.slots = await desktop.launchRemove(key); render(); } catch (error) { say("bad", error.message); }
 }
 export function setExtras(extras) {
   app.extras = extras;
@@ -196,9 +223,9 @@ export async function putProfile(profile, done) {
 }
 
 export const applyOne = (position, action, name) => {
-  const c = change(position, action), { macros, mappings } = app.state;
+  const c = change(position, action), label = opens(hex(action ?? [])) ?? c.label, { macros, mappings } = app.state;
   const idle = action && hex(action) === hex(NOTHING) && !mappings.some((m) => m.position === position);      // nothing to clear but a macro
-  return applyChanges(idle ? [] : [c], `${name}: ${c.label}`, macros?.filter((m) => m.position !== position));
+  return applyChanges(idle ? [] : [c], `${name}: ${label}`, macros?.filter((m) => m.position !== position));
 };
 
 /** Gives a button a macro, clearing whatever it did before. */
@@ -291,6 +318,7 @@ function endFinder(text) { Object.assign(finder, { phase: "idle", queue: [], tex
 // ---- desktop app only ----------------------------------------------------
 async function startDesktop() {
   app.system.ready = (await desktop.permission()).ready;
+  if (desktop.launchState) app.launch = await desktop.launchState();
   if (!store.get("welcomed", false)) {
     const old = await desktop.oldSettings();                // from the earlier Linux app
     if (old?.extras && !store.get("extras", null)) setExtras(ex.load(old.extras));
