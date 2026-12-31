@@ -21,22 +21,27 @@ It never updates firmware. That belongs to 8BitDo's own software.
 
 ![The controller page, with the left back paddle set to A](docs/images/controller.png)
 
-## What works so far
+## What's been tested
 
-This is a beta. "Confirmed" means tried on real hardware by us.
+This is a beta. ✅ means we've tried it on the real thing. 🧪 means it's built, but **needs an owner to test it**.
 
-| | Retro Mechanical Keyboard (87 keys, by cable) | Ultimate 2 Wireless |
+| | Retro Mechanical Keyboard (87 keys, by cable) | Ultimate 2 Wireless (by cable) |
 |---|---|---|
-| Detects it | Confirmed | Confirmed by cable |
-| Reads its settings | Confirmed | Built, not confirmed yet |
-| Changes buttons | Confirmed | Built, not confirmed yet |
-| Backs up and restores | Confirmed | Built, not confirmed yet |
-| Key or button test | Confirmed | Confirmed |
-| Shortcuts | Built, not confirmed yet | Not applicable |
-| Buttons that open things | Built, not confirmed yet | Not applicable |
-| Macros | Built, not confirmed yet | Not supported yet |
+| Recognises it | ✅ | ✅ |
+| Key or button test | ✅ | ✅ |
+| Reads its settings | ✅ | 🧪 |
+| Backs up and restores | ✅ | 🧪 |
+| Changes buttons | ✅ Plug-in buttons, 🧪 ordinary keys | 🧪 |
+| Profiles | 🧪 | 🧪 |
+| Shortcuts and macros | 🧪 | Not yet |
+| Buttons that open things | 🧪 | Not applicable |
+| Lights | Not applicable | 🧪 |
 
-The app also lists every other device 8BitDo's own software can customise. Own one? Plug it in, open its page and press **Help add this device**, or [write the code](CONTRIBUTING.md).
+**Every other 8BitDo device is untested.** The app lists 50 more, from the Retro 108 keyboard to the arcade sticks.
+See the [full list of tested and untested devices](docs/devices.md).
+
+**Can you help?** Plug yours in, open its page in the app and press **Help add this device**.
+If you have one of the two above, [tell us how the 🧪 parts went](https://github.com/YokaiKatana/8BitRedo/issues). You can also [write the code](CONTRIBUTING.md).
 
 ## Install
 

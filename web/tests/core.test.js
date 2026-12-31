@@ -136,3 +136,4 @@ test("homemade buttons keep their name and colour", () => {
   assert.deepEqual(ex.load(JSON.parse(JSON.stringify(e))), e); assert.equal(ex.controlName("Y", e.Y, "2"), "Big Red and mo 2 (jack Y)");
   assert.equal(ex.load({ Y: { kind: "home1", colour: "url(x)" } }).Y.colour, "#76b900"); assert.equal(ex.plugIn(e, "Y", "dual", "#ff8800").Y.colour, "match");
 });
+test("the list of tested devices names every device", () => { const list = file("../../docs/devices.md"); for (const m of MODELS) assert(list.includes(m.name), m.name); });
